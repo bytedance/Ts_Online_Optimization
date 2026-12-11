@@ -1,0 +1,25 @@
+# Demo of "Universal Online Temporal Calibration for Optimization-Based Visual-Inertial Navigation Systems"
+# (Fan et al., ICRA 2025) - headless, CPU-only, ROS 1 Kinetic. Layered on the image built from the UNMODIFIED
+# upstream docker/Dockerfile (a copy of VINS-Mono's: ros:kinetic-perception, Ceres 1.12.0, catkin build).
+#
+# Build (from the repo root; cap the upstream build to 3 CPUs on a shared host - its "make -j$(USE_PROC)"
+# expands to an unlimited "make -j" and catkin build uses all visible cores):
+#   DOCKER_BUILDKIT=0 docker build --cpuset-cpus 0-2 -t osrr/bytedance__ts_online_optimization:upstream -f docker/Dockerfile .
+#   docker build --progress=plain -t osrr/bytedance__ts_online_optimization:demo -f docker/Dockerfile.demo .
+# Data: EuRoC sequences in ASL format (GT) and as rosbags with the official topics:
+#   docker/demo/fetch_euroc.sh /path/to/data V1_01_easy MH_05_difficult   (-> /path/to/data/EuRoC/<SEQ>/mav0/...)
+#   (bags are created on first run as /data/bags/<SEQ>.bag if not present; then /data must be writable)
+# Run (30/60/90 ms added to the IMU stamps as in paper Tables I/II; proposed "ours" vs VINS-Mono "vm" vs "off"):
+#   docker run --rm --cpus=3 --name osrr_tsonline -e ROS_DOMAIN_ID=274 -e ROS_MASTER_URI=http://localhost:11574 \
+#       -v /path/to/data:/data:ro -v /path/to/out:/out -e OUT=/out osrr/bytedance__ts_online_optimization:demo
+#   env: OFFSETS="0 30 60 90" MODES="ours vm off" OFF_OFFSETS="0 90" PAR=2 RATE=1.0 INJECT=imu|perturb EVAL_ONLY=1
+#   args: sequences (default V1_01_easy MH_05_difficult)
+# Prints a table (injected offset, estimated td per method, convergence, ATE) and "[demo] RESULT: PASS|FAIL".
+FROM osrr/bytedance__ts_online_optimization:upstream
+
+COPY docker/demo/ /opt/demo/
+RUN chmod +x /opt/demo/*.sh /opt/demo/*.py
+
+ENV ROS_MASTER_URI=http://localhost:11574 ROS_DOMAIN_ID=274
+ENTRYPOINT ["/opt/demo/run_demo.sh"]
+CMD []
